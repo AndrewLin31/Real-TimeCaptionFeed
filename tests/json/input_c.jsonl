@@ -1,0 +1,11 @@
+{"utterance_id":"u1","seq":1,"type":"partial","text":"hel"}
+{"utterance_id":"u1","seq":2,"type":"partial","text":"hello wor"}
+{"utterance_id":"u1","seq":3,"type":"final","text":"hello world"}
+{"utterance_id":"u2","seq":1,"type":"partial","text":"how ar"}
+{"utterance_id":"u2","seq":2,"type":"partial","text":"how are yo"}
+{"utterance_id":"u2","seq":3,"type":"final","text":"how are you"}
+{"utterance_id":"u2","seq":3,"type":"final","text":"how are you"}
+{"utterance_id":"u3","seq":1,"type":"partial","text":"how"}
+{"utterance_id":"u3","seq":2,"type":"partial","text":"how am"}
+{"utterance_id":"u3","seq":3,"type":"final","text":"how am i"}
+{"utterance_id":"u3","seq":4,"type":"final","text":"how am i now?"}

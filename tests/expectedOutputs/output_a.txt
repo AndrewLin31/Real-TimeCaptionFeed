@@ -1,0 +1,6 @@
+UPDATE u1 hel
+UPDATE u1 hello wor
+COMMIT u1 hello world
+UPDATE u2 how ar
+UPDATE u2 how are yo
+COMMIT u2 how are you

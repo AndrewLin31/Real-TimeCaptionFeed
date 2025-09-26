@@ -1,0 +1,43 @@
+{
+    "tasks": [
+        {
+            "label": "Make: build",
+            "type": "shell",
+            "command": "make",
+            "args": [],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "detail": "Build the project using the Makefile (preferred)"
+        },
+        {
+            "type": "cppbuild",
+            "label": "Build (g++)",
+            "command": "C:\\msys64\\mingw64\\bin\\g++.exe",
+            "args": [
+                "-std=c++17",
+                "-I${workspaceFolder}/src/third_party",
+                "${workspaceFolder}/src/*.cpp",
+                "${workspaceFolder}/src/eventHandler/*.cpp",
+                "-o",
+                "${workspaceFolder}/output/captions.exe"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [
+                "$gcc"
+            ],
+            "group": "none",
+            "detail": "Fallback: compile with g++ directly"
+        }
+    ],
+    "version": "2.0.0"
+}

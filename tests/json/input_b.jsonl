@@ -1,0 +1,9 @@
+{"utterance_id":"u3","seq":1,"type":"partial","text":"good"}
+{"utterance_id":"u3","seq":2,"type":"partial","text":"good morn"}
+{"utterance_id":"u3","seq":2,"type":"partial","text":"good morn"}
+{"utterance_id":"u3","seq":4,"type":"final","text":"good morning"}
+{"utterance_id":"u3","seq":3,"type":"partial","text":"good mor"}
+{"utterance_id":"u4","seq":1,"type":"final","text":"thanks"}
+{"utterance_id":"u5","seq":1,"type":"partial","text":"yes"}
+{"utterance_id":"u5","seq":3,"type":"partial","text":"yes!"}
+{"utterance_id":"u5","seq":2,"type":"partial","text":"yes."}

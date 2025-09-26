@@ -1,0 +1,6 @@
+UPDATE u3 good
+UPDATE u3 good morn
+COMMIT u3 good morning
+COMMIT u4 thanks
+UPDATE u5 yes
+UPDATE u5 yes!
