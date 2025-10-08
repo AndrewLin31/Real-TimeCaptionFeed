@@ -41,9 +41,9 @@ std::string createOutputLine(const event &event) {
 }
 
 bool isValidEvent(const event &event) {
-    // Require at minimum an utterance_id and a non-negative sequence number and a known type
+    // Require at minimum an utterance_id and a positive sequence number and a known type
     if (event.utterance_id.empty()) return false;
-    if (event.seq < 0) return false;
+    if (event.seq <= 0) return false;  // Sequence numbers must be positive (start from 1)
     if (!(event.type == PARTIAL || event.type == FINAL)) return false;
     // text may be empty (empty hypothesis)
     return true;

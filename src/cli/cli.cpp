@@ -9,7 +9,7 @@
 
 void cli::printHelp() {
     std::cout << "Available commands:\n";
-    std::cout << "  assemble --in <file>   Parse <file> and write output.txt\n";
+    std::cout << "  " << CLIConstants::ASSEMBLE_CMD << " " << CLIConstants::INPUT_FLAG << " <file>   Parse <file> and write " << CLIConstants::DEFAULT_OUTPUT << "\n";
     std::cout << "  help                   Show this help text\n";
     std::cout << "  log-level [level]      Show or set log level (error,warn,info,debug)\n";
     std::cout << "  run-tests | tests      Build and run the test suite (requires make)\n";
@@ -21,14 +21,17 @@ void cli::printHelp() {
 bool cli::handleAssemble(const int &argc, char* argv[], FileEventHandler &handler) {
     // If arguments were passed, support the original CLI mode
     // Usage: assemble --in <file> [--out <file>]
-    if (argc >= 4 && std::string(argv[1]) == "assemble" && std::string(argv[2]) == "--in") {
-        std::string infile = argv[3];
-        std::string outfile = "output.txt";
+    if (argc >= CLIConstants::MIN_ASSEMBLE_ARGS && 
+        std::string(argv[CLIConstants::CMD_INDEX]) == CLIConstants::ASSEMBLE_CMD && 
+        std::string(argv[CLIConstants::FLAG_INDEX]) == CLIConstants::INPUT_FLAG) {
+        
+        std::string infile = argv[CLIConstants::INPUT_FILE_INDEX];
+        std::string outfile = CLIConstants::DEFAULT_OUTPUT;
 
         // scan for optional flags
-        for (int i = 4; i < argc; ++i) {
+        for (int i = CLIConstants::ADDITIONAL_ARGS_START; i < argc; ++i) {
             std::string a = argv[i];
-            if (a == "--out" && i + 1 < argc) {
+            if (a == CLIConstants::OUTPUT_FLAG && i + 1 < argc) {
                 outfile = argv[i + 1];
                 ++i;
             }
@@ -49,13 +52,13 @@ bool cli::handleAssemble(const int &argc, char* argv[], FileEventHandler &handle
 // New overload to handle "assemble" command from interactive CLI
 bool cli::handleAssemble(std::istringstream &iss) {
     std::string flag;
-    if (!(iss >> flag) || flag != "--in") {
-        logMsg(MODULE, LogLevel::LOG_ERROR, "Usage: assemble --in <file>");
+    if (!(iss >> flag) || flag != CLIConstants::INPUT_FLAG) {
+        logMsg(MODULE, LogLevel::LOG_ERROR, "Usage: assemble " + CLIConstants::INPUT_FLAG + " <file>");
         return false;
     }
     std::string infile;
     if (!(iss >> infile)) {
-        logMsg(MODULE, LogLevel::LOG_ERROR, "Usage: assemble --in <file>");
+        logMsg(MODULE, LogLevel::LOG_ERROR, "Usage: assemble " + CLIConstants::INPUT_FLAG + " <file>");
         return false;
     }
 
@@ -63,7 +66,7 @@ bool cli::handleAssemble(std::istringstream &iss) {
         logMsg(MODULE, LogLevel::LOG_INFO, "Reading from: " + infile);
         FileEventHandler handler = getHandler();
         handler.readEventsFromFile(infile);
-        handler.writeEventsToFile("output.txt");
+        handler.writeEventsToFile(CLIConstants::DEFAULT_OUTPUT);
     } catch (const std::exception &ex) {
         logMsg(MODULE, LogLevel::LOG_ERROR, ex.what());
     }
@@ -90,7 +93,7 @@ void cli::runTests() {
     logMsg(MODULE, LogLevel::LOG_INFO, "Building and running tests...");
     std::filesystem::path p = std::filesystem::current_path();
     bool found = false;
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < CLIConstants::MAX_PARENT_DIR_SEARCHES; ++i) {
         if (std::filesystem::exists(p / "tests" / "eventHandlerTest.cpp") &&
             std::filesystem::exists(p / "src" / "eventHandler" / "eventHandler.cpp")) {
             found = true;
@@ -143,7 +146,7 @@ void cli::runCli() {
             printHelp();
         } else if (cmd == "log-level") {
             setLog(iss);
-        } else if (cmd == "assemble") {
+        } else if (cmd == CLIConstants::ASSEMBLE_CMD) {
             if (!handleAssemble(iss)) {
                 logMsg(MODULE, LogLevel::LOG_ERROR, "Failed to handle assemble command");
             }

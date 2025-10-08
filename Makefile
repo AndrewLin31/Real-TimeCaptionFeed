@@ -46,12 +46,12 @@ clean:
 	rm -rf $(BINDIR)
 	rm -rf test_outputs
 
-TEST_SRCS := tests/eventHandlerTest.cpp tests/streamingTest.cpp
+TEST_SRCS := tests/fileEventHandlerTest.cpp tests/streamEventHandlerTest.cpp
 TEST_BIN := $(BINDIR)/tests.exe
 
 $(TEST_BIN): $(TEST_SRCS) $(SOURCES)
 	@mkdir -p $(BINDIR) || powershell -Command "New-Item -ItemType Directory -Force -Path '$(BINDIR)' | Out-Null"
-	$(CXX) $(CXXFLAGS) -I$(SRCDIR) -I$(SRCDIR)/third_party -I$(SRCDIR)/eventHandler $(TEST_SRCS) $(SRCDIR)/eventHandler/fileEventHandler.cpp $(SRCDIR)/eventHandler/streamEventHandler.cpp $(SRCDIR)/eventHandler/eventHelpers.cpp -o $(TEST_BIN) $(LIBS)
+	$(CXX) $(CXXFLAGS) $(TEST_SRCS) $(SRCDIR)/eventHandler/fileEventHandler.cpp $(SRCDIR)/eventHandler/streamEventHandler.cpp $(SRCDIR)/eventHandler/eventHelpers.cpp -o $(TEST_BIN) $(LIBS)
 
 .PHONY: all clean test
 
