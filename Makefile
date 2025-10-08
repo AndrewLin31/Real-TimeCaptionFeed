@@ -7,17 +7,16 @@ TARGET := $(BINDIR)/captions.exe
 SOURCES := $(wildcard $(SRCDIR)/*.cpp $(SRCDIR)/*/*.cpp $(SRCDIR)/*/*/*.cpp)
 
 CXX := g++
-CXXFLAGS := -g -std=c++17 -Wall -Wextra
-INCLUDES := -I$(SRCDIR) -I$(SRCDIR)/third_party -I$(SRCDIR)/eventHandler
+CXXFLAGS := -g -std=c++17 -I$(SRCDIR)/third_party -Wall -Wextra
 
-# append includes to CXXFLAGS for convenience
-CXXFLAGS += $(INCLUDES)
+# Libraries for Windows socket programming
+LIBS = -lws2_32
 
 all: vendor-json $(TARGET) tests_run
 
 $(TARGET): $(SOURCES)
 	@mkdir -p $(BINDIR) || powershell -Command "New-Item -ItemType Directory -Force -Path '$(BINDIR)' | Out-Null"
-	$(CXX) $(CXXFLAGS) $(SOURCES) -o $(TARGET)
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $(TARGET) $(LIBS)
 
 vendor-json:
 	@echo "Preparing nlohmann/json single-header..."
@@ -42,14 +41,17 @@ vendor-json:
 	fi
 
 clean:
-	rm -f $(TARGET) $(TEST_BIN)
+	rm -f $(TARGET)
+	rm -f $(TEST_BIN)
+	rm -rf $(BINDIR)
+	rm -rf test_outputs
 
 TEST_SRCS := tests/eventHandlerTest.cpp tests/streamingTest.cpp
 TEST_BIN := $(BINDIR)/tests.exe
 
-$(TEST_BIN): $(TEST_SRCS)
+$(TEST_BIN): $(TEST_SRCS) $(SOURCES)
 	@mkdir -p $(BINDIR) || powershell -Command "New-Item -ItemType Directory -Force -Path '$(BINDIR)' | Out-Null"
-	$(CXX) $(CXXFLAGS) $(TEST_SRCS) $(SRCDIR)/eventHandler/eventHandler.cpp -o $(TEST_BIN)
+	$(CXX) $(CXXFLAGS) -I$(SRCDIR) -I$(SRCDIR)/third_party -I$(SRCDIR)/eventHandler $(TEST_SRCS) $(SRCDIR)/eventHandler/fileEventHandler.cpp $(SRCDIR)/eventHandler/streamEventHandler.cpp $(SRCDIR)/eventHandler/eventHelpers.cpp -o $(TEST_BIN) $(LIBS)
 
 .PHONY: all clean test
 

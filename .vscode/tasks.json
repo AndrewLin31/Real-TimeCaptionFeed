@@ -26,6 +26,8 @@
                 "-I${workspaceFolder}/src/third_party",
                 "${workspaceFolder}/src/*.cpp",
                 "${workspaceFolder}/src/eventHandler/*.cpp",
+                "${workspaceFolder}/src/cli/*.cpp",
+                "${workspaceFolder}/src/server/*.cpp",
                 "-o",
                 "${workspaceFolder}/output/captions.exe"
             ],

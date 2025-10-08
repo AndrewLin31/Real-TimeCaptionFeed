@@ -1,11 +1,12 @@
 #define CATCH_CONFIG_MAIN
 #include "catch.hpp"
-#include "eventHandler/eventHandler.h"
+#include "eventHandler/fileEventHandler.h"
 #include "eventHandler/eventTypes.h"
 #include <fstream>
 #include <ostream>
 #include <random>
 #include <chrono>
+#include <filesystem>
 
 // RAII helper to silence std::cout during tests
 struct CoutSilencer {
@@ -61,25 +62,34 @@ struct SimpleTestPrinter : Catch::TestEventListenerBase {
 CATCH_REGISTER_LISTENER(SimpleTestPrinter)
 
 TEST_CASE("writeEventsToTxt outputs correct format", "[write]") {
-    EventHandler h;
-    std::vector<event> in = { {"u1",1,PARTIAL,"p"}, {"u2",1,FINAL,"f"} };
+    // Create a temporary input file with test data
+    std::filesystem::create_directories("test_outputs");
+    std::ofstream tempInput("test_outputs/temp_input.jsonl");
+    tempInput << "{\"utterance_id\":\"u1\",\"seq\":1,\"type\":\"partial\",\"text\":\"p\"}\n";
+    tempInput << "{\"utterance_id\":\"u2\",\"seq\":1,\"type\":\"final\",\"text\":\"f\"}\n";
+    tempInput.close();
+
+    FileEventHandler h;
     {
-        // Ensure output directory exists so file creation succeeds
-        std::filesystem::create_directories("test_outputs");
         CoutSilencer cout_silence;
         CerrSilencer cerr_silence;
-        h.writeEventsToTxt("test_outputs/write_fmt.out", in);
+        h.readEventsFromFile("test_outputs/temp_input.jsonl");
+        h.writeEventsToFile("test_outputs/write_fmt.out");
     }
+    
     std::ifstream f("test_outputs/write_fmt.out");
     std::string s;
     std::getline(f, s);
     REQUIRE(s.rfind("UPDATE u1 p", 0) == 0); // starts with
     std::getline(f, s);
     REQUIRE(s.rfind("COMMIT u2 f", 0) == 0);
+    
+    // Cleanup
+    std::filesystem::remove("test_outputs/temp_input.jsonl");
 }
 
 TEST_CASE("Edge Case Jsons: inputs produce expected outputs", "[Edge Case Jsons]") {
-    EventHandler h;
+    FileEventHandler h;
     namespace fs = std::filesystem;
     fs::path inDir = "tests/json";
     fs::path outDir = "test_outputs";
@@ -100,16 +110,19 @@ TEST_CASE("Edge Case Jsons: inputs produce expected outputs", "[Edge Case Jsons]
 
         INFO("Checking " << path.string());
 
+        // Reset handler state before processing each file
+        h.reset();
+
         // Run the pipeline in-process
         std::vector<event> events;
         {
             CerrSilencer cerr_silence;
-            events = h.readEventsJson(path.string());
+            h.readEventsFromFile(path.string());
         }
         {
             CoutSilencer cout_silence;
             CerrSilencer cerr_silence;
-            h.writeEventsToTxt(produced.string(), events);
+            h.writeEventsToFile(produced.string());
         }
 
         REQUIRE(fs::exists(expected));
@@ -143,43 +156,75 @@ TEST_CASE("CRLF line endings are handled", "[crlf]") {
     out << "{\"utterance_id\":\"u_crlf\",\"seq\":2,\"type\":\"final\",\"text\":\"hello\"}\r\n";
     out.close();
 
-    EventHandler h;
-    std::vector<event> events;
+    FileEventHandler h;
     {
         CerrSilencer cs;
-        events = h.readEventsJson(tmp.string());
+        h.readEventsFromFile(tmp.string());
+        // Test by writing to output and checking file exists and has content
+        h.writeEventsToFile("test_outputs/tmp_crlf_output.txt");
     }
-    REQUIRE(events.size() == 2);
+    
+    // Verify output was created (indicates successful parsing)
+    REQUIRE(fs::exists("test_outputs/tmp_crlf_output.txt"));
+    
+    // Check content contains expected lines
+    std::ifstream result("test_outputs/tmp_crlf_output.txt");
+    std::string line1, line2;
+    std::getline(result, line1);
+    std::getline(result, line2);
+    result.close(); // Explicitly close before cleanup
+    REQUIRE(line1.find("UPDATE u_crlf hi") != std::string::npos);
+    REQUIRE(line2.find("COMMIT u_crlf hello") != std::string::npos);
+    
     fs::remove(tmp);
+    fs::remove("test_outputs/tmp_crlf_output.txt");
 }
 
 TEST_CASE("Unicode preservation in output", "[unicode]") {
-    EventHandler h;
-    std::vector<event> in = { {"u_unicode",1,PARTIAL,"héllo 🌍"}, {"u_unicode",2,FINAL,"héllo 🌍"} };
+    // Create temp input file with unicode
     std::filesystem::create_directories("test_outputs");
+    std::ofstream tempInput("test_outputs/unicode_input.jsonl");
+    tempInput << "{\"utterance_id\":\"u_unicode\",\"seq\":1,\"type\":\"partial\",\"text\":\"héllo 🌍\"}\n";
+    tempInput << "{\"utterance_id\":\"u_unicode\",\"seq\":2,\"type\":\"final\",\"text\":\"héllo 🌍\"}\n";
+    tempInput.close();
+
+    FileEventHandler h;
     auto outp = std::string("test_outputs/unicode.out");
     {
         CoutSilencer cout_silence;
         CerrSilencer cerr_silence;
-        h.writeEventsToTxt(outp, in);
+        h.readEventsFromFile("test_outputs/unicode_input.jsonl");
+        h.writeEventsToFile(outp);
     }
     std::ifstream f(outp, std::ios::binary);
     std::ostringstream ss;
     ss << f.rdbuf();
     auto s = ss.str();
     REQUIRE(s.find("héllo 🌍") != std::string::npos);
+    
+    // Cleanup
+    std::filesystem::remove("test_outputs/unicode_input.jsonl");
 }
 
 TEST_CASE("Write failure is reported (permission or directory missing)", "[io]") {
-    EventHandler h;
-    std::vector<event> in = { {"u1",1,PARTIAL,"p"} };
+    // Create temp input file
+    std::filesystem::create_directories("test_outputs");
+    std::ofstream tempInput("test_outputs/temp_input_io.jsonl");
+    tempInput << "{\"utterance_id\":\"u1\",\"seq\":1,\"type\":\"partial\",\"text\":\"p\"}\n";
+    tempInput.close();
+
+    FileEventHandler h;
     // Try writing into a directory path that likely can't be created as a file
     auto badPath = std::string("/this/path/should/not/exist/output.txt");
     // We don't assert behavior across platforms; just ensure the call doesn't throw
     CoutSilencer cout_silence;
     CerrSilencer cerr_silence;
+    h.readEventsFromFile("test_outputs/temp_input_io.jsonl");
     // Should not throw; error is logged and function returns
-    h.writeEventsToTxt(badPath, in);
+    h.writeEventsToFile(badPath);
+    
+    // Cleanup
+    std::filesystem::remove("test_outputs/temp_input_io.jsonl");
 }
 
 TEST_CASE("Large input streaming-like test (generate many lines)", "[large]") {
@@ -193,24 +238,26 @@ TEST_CASE("Large input streaming-like test (generate many lines)", "[large]") {
     }
     out.close();
 
-    EventHandler h;
-    std::vector<event> events;
+    FileEventHandler h;
     {
         CerrSilencer cs;
-        events = h.readEventsJson(tmp);
+        h.readEventsFromFile(tmp);
     }
-    REQUIRE(events.size() == N);
+    
     // Run writer to ensure no crash on big output
     {
         CoutSilencer cout_silence;
         CerrSilencer cerr_silence;
-        h.writeEventsToTxt("/test_outputs/large_output.out", events);
+        h.writeEventsToFile("test_outputs/large_output.out");
     }
+    
+    // Verify output file was created
+    REQUIRE(fs::exists("test_outputs/large_output.out"));
 }
 
 TEST_CASE("Fuzz-ish random parse doesn't crash", "[fuzz]") {
     // generate a few random JSON-like strings (not full fuzz) and ensure parser doesn't throw
-    EventHandler h;
+    FileEventHandler h;
     std::mt19937_64 rng((unsigned)std::chrono::high_resolution_clock::now().time_since_epoch().count());
     std::uniform_int_distribution<int> charDist(32, 126);
     for (int t = 0; t < 50; ++t) {
@@ -218,17 +265,16 @@ TEST_CASE("Fuzz-ish random parse doesn't crash", "[fuzz]") {
         int len = 20 + (rng() % 200);
         s.reserve(len);
         for (int i = 0; i < len; ++i) s.push_back((char)charDist(rng));
-        // write to a tmp file and ensure readEventsJson doesn't throw
-        auto tmp = std::string("../test_outputs/fuzz_tmp_") + std::to_string(t) + ".jsonl";
+        // write to a tmp file and ensure readEventsFromFile doesn't throw
+        auto tmp = std::string("test_outputs/fuzz_tmp_") + std::to_string(t) + ".jsonl";
         std::ofstream out(tmp, std::ios::binary);
         out << s << "\n";
         out.close();
 
-        std::vector<event> events;
         {
             CerrSilencer cs;
             // should just skip malformed lines, not throw
-            events = h.readEventsJson(tmp);
+            h.readEventsFromFile(tmp);
         }
         std::filesystem::remove(tmp);
     }

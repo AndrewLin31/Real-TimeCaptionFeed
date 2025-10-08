@@ -1,25 +1,20 @@
 #include "catch.hpp"
-#include "eventHandler/eventHandler.h"
+#include "eventHandler/streamEventHandler.h"
 #include <sstream>
 
-TEST_CASE("processStream emits updates immediately and respects final-lock and seq policy", "[stream]") {
-    EventHandler h;
-    std::stringstream in;
+TEST_CASE("processJsonLine emits updates immediately and respects final-lock and seq policy", "[stream]") {
+    StreamEventHandler h;
     std::stringstream out;
 
-    // seq 1 partial, seq 3 partial (skips seq2), seq 2 late (should be ignored), final
-    in << "{\"utterance_id\":\"u1\",\"seq\":1,\"type\":\"partial\",\"text\":\"p1\"}\n";
-    in << "{\"utterance_id\":\"u1\",\"seq\":3,\"type\":\"partial\",\"text\":\"p3\"}\n";
-    in << "{\"utterance_id\":\"u1\",\"seq\":2,\"type\":\"partial\",\"text\":\"p2_late\"}\n";
-    in << "{\"utterance_id\":\"u1\",\"seq\":4,\"type\":\"final\",\"text\":\"final\"}\n";
+    // Process each line individually and collect outputs
+    std::string result1 = h.processJsonLine("{\"utterance_id\":\"u1\",\"seq\":1,\"type\":\"partial\",\"text\":\"p1\"}");
+    std::string result2 = h.processJsonLine("{\"utterance_id\":\"u1\",\"seq\":3,\"type\":\"partial\",\"text\":\"p3\"}");
+    std::string result3 = h.processJsonLine("{\"utterance_id\":\"u1\",\"seq\":2,\"type\":\"partial\",\"text\":\"p2_late\"}");
+    std::string result4 = h.processJsonLine("{\"utterance_id\":\"u1\",\"seq\":4,\"type\":\"final\",\"text\":\"final\"}");
 
-    h.processStream(in, out);
-    std::string outStr = out.str();
-
-    // Expected emitted lines: UPDATE u1 p1, UPDATE u1 p3, COMMIT u1 final
-    REQUIRE(outStr.find("UPDATE u1 p1") != std::string::npos);
-    REQUIRE(outStr.find("UPDATE u1 p3") != std::string::npos);
-    REQUIRE(outStr.find("COMMIT u1 final") != std::string::npos);
-    // Ensure late seq 2 didn't appear
-    REQUIRE(outStr.find("p2_late") == std::string::npos);
+    // Expected results: first and third should have output, second should be ignored (out of order), final should have output
+    REQUIRE(result1.find("UPDATE u1 p1") != std::string::npos);
+    REQUIRE(result2.find("UPDATE u1 p3") != std::string::npos);
+    REQUIRE(result3.empty()); // seq 2 late should be ignored
+    REQUIRE(result4.find("COMMIT u1 final") != std::string::npos);
 }
